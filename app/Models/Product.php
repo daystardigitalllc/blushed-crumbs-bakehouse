@@ -21,6 +21,7 @@ class Product extends Model
         'price_max',
         'price_unit',
         'category',
+        'flavor_step_key',
         'is_active',
         'is_featured',
         'sort_order',
