@@ -696,6 +696,26 @@ function updateFulfillmentWrappers() {
     // Shipping has no pickup/delivery time frame to pick, so hide it entirely
     // when shipping is selected — a shipped order doesn't need a time slot.
     if (timeSlotWrap) timeSlotWrap.style.display = state.fulfillment === 'shipping' ? 'none' : 'block';
+
+    // Pickup and Delivery each have their own configured time slot list
+    // (Tenant::normalizedFulfillmentSettings()) — rebuild the radio grid to
+    // match whichever method is currently selected, instead of always
+    // showing the list the page happened to render with on first paint.
+    const timeGrid = document.getElementById('time-radio-grid');
+    if (timeGrid && state.fulfillment !== 'shipping') {
+        const fs = window._fulfillmentSettings || {};
+        const fallback = ['8:30 AM', '9:00 AM', '9:30 AM', '10:00 AM', '10:30 AM'];
+        const times = (state.fulfillment === 'delivery' ? fs.delivery_times : fs.pickup_times) || [];
+        const slots = times.length ? times : fallback;
+        const previouslyChecked = timeGrid.querySelector('input[name="order-time"]:checked')?.value;
+        const keepIndex = previouslyChecked && slots.includes(previouslyChecked) ? slots.indexOf(previouslyChecked) : Math.min(2, slots.length - 1);
+
+        timeGrid.innerHTML = slots.map((slot, idx) => `
+            <label class="time-radio-card" style="background:#fff; border:1px solid #ddd; padding:8px 16px; border-radius:8px; cursor:pointer;">
+                <input type="radio" name="order-time" value="${slot}" ${idx === keepIndex ? 'checked' : ''}> ${slot}
+            </label>
+        `).join('');
+    }
 }
 
 // Modal Order Form Triggers
@@ -895,6 +915,7 @@ function init12StepOrderForm() {
             formData.append('shipping_address', shippingAddressVal);
             formData.append('shipping_state', shippingStateVal);
             formData.append('shipping_fee', state.shippingFee || 0);
+            formData.append('delivery_fee', state.deliveryFee || 0);
             formData.append('special_notes', notesVal);
             formData.append('allergies', allergiesVal);
             formData.append('total_price', state.total || 0);
@@ -1032,7 +1053,13 @@ function updateCartSummary() {
         ? parseFloat(fSettings.shipping_flat_rate || 0)
         : 0;
 
-    state.total = Math.max(0, state.subtotal + optionAddons - state.discounts + state.shippingFee);
+    // Delivery fee, same idea — only applies when Delivery is the currently
+    // selected method.
+    state.deliveryFee = state.fulfillment === 'delivery'
+        ? parseFloat(fSettings.delivery_fee || 0)
+        : 0;
+
+    state.total = Math.max(0, state.subtotal + optionAddons - state.discounts + state.shippingFee + state.deliveryFee);
     state.deposit = state.total * 0.5;
 
     const itemsSummaryText = state.selectedProducts.length > 0
@@ -1497,7 +1524,7 @@ function initAdminPortal() {
     // straight through updateField(), which auto-saves on blur same as
     // every other editable field on a step card). One parsing/serializing
     // implementation for both, so they can't drift out of sync.
-    window.addAdminOptionRow = function(name = '', price = '', containerId = 'option-rows-container', stepIndex = null) {
+    window.addAdminOptionRow = function(name = '', price = '', containerId = 'option-rows-container', stepIndex = null, showPrice = true, autoSave = true, namePlaceholder = 'e.g. Chocolate') {
         const container = document.getElementById(containerId);
         if (!container) return;
 
@@ -1507,23 +1534,35 @@ function initAdminPortal() {
 
         const formattedPrice = (price !== '' && !isNaN(price)) ? parseFloat(price).toFixed(2) : '';
 
-        row.innerHTML = `
-            <div style="flex:2; display:flex; flex-direction:column;">
-                <span style="font-size:0.75rem; font-weight:700; color:#5c1d37; margin-bottom:2px;">Option Name</span>
-                <input type="text" class="admin-opt-name" value="${(name || '').replace(/"/g, '&quot;')}" placeholder="e.g. Chocolate" style="padding:10px 12px; border-radius:10px; border:1px solid #ddd; font-size:0.92rem;">
-            </div>
-            <div style="flex:1; display:flex; flex-direction:column;">
+        // Fulfillment's Pickup/Delivery time lists and social-discount
+        // options aren't priced add-ons — a per-option "Extra Charge" field
+        // there was either meaningless or actively confusing, so those
+        // render name-only rows.
+        const priceFieldHtml = showPrice ? `
+            <div style="flex:1; min-width:96px; display:flex; flex-direction:column;">
                 <span style="font-size:0.75rem; font-weight:700; color:#e67399; margin-bottom:2px;">Extra Charge ($)</span>
-                <div style="display:flex; align-items:center; background:#fff7fa; border:1px solid #f8c6d7; border-radius:10px; padding:0 10px; height:42px;">
-                    <span style="color:#e67399; font-weight:700; margin-right:4px;">+$</span>
-                    <input type="number" step="0.50" min="0" class="admin-opt-price" value="${formattedPrice}" placeholder="0.00" style="border:none; background:transparent; width:100%; outline:none; font-weight:700; color:#5c1d37; font-size:0.92rem;">
+                <div class="admin-opt-price-wrap" style="display:flex; align-items:center; background:#fff7fa; border:1.5px solid #f0a8c2; border-radius:10px; padding:0 10px; height:42px;">
+                    <span style="color:#c23764; font-weight:800; margin-right:4px; flex-shrink:0;">+$</span>
+                    <input type="number" step="0.50" min="0" class="admin-opt-price" value="${formattedPrice}" placeholder="0.00" style="border:none; background:transparent; width:100%; min-width:0; outline:none; font-weight:800; color:#2b0f1c; font-size:1rem; -moz-appearance:textfield;">
                 </div>
             </div>
-            <button type="button" class="btn btn-outline btn-sm admin-opt-remove" style="color:#dc3545; border-color:#f8c6d7; padding:8px 12px; border-radius:10px; align-self:flex-end; height:42px;" title="Remove Option">✕</button>
+        ` : '';
+
+        row.innerHTML = `
+            <div style="flex:${showPrice ? '1.6' : '1'}; min-width:0; display:flex; flex-direction:column;">
+                <span style="font-size:0.75rem; font-weight:700; color:#5c1d37; margin-bottom:2px;">Option Name</span>
+                <input type="text" class="admin-opt-name" value="${(name || '').replace(/"/g, '&quot;')}" placeholder="${namePlaceholder}" style="padding:10px 12px; border-radius:10px; border:1px solid #ddd; font-size:0.92rem;">
+            </div>
+            ${priceFieldHtml}
+            <button type="button" class="btn btn-outline btn-sm admin-opt-remove" style="color:#dc3545; border-color:#f8c6d7; padding:8px 12px; border-radius:10px; align-self:flex-end; height:42px; flex-shrink:0;" title="Remove Option">✕</button>
         `;
         container.appendChild(row);
 
-        const commit = () => {
+        // autoSave=false is for rows that live inside a form with its own
+        // dedicated Save button (fulfillment's pickup/delivery time lists —
+        // see saveShippingOptions, which reads the rows straight off the DOM
+        // at save time) rather than committing on every blur.
+        const commit = autoSave ? () => {
             const str = window.serializeOptionRowsFrom(containerId);
             if (stepIndex !== null) {
                 window.updateField(stepIndex, 'options', str);
@@ -1531,10 +1570,10 @@ function initAdminPortal() {
                 const hiddenOptionsInput = document.getElementById('field-options');
                 if (hiddenOptionsInput) hiddenOptionsInput.value = str;
             }
-        };
+        } : () => {};
 
         row.querySelector('.admin-opt-name').addEventListener('blur', commit);
-        row.querySelector('.admin-opt-price').addEventListener('blur', commit);
+        row.querySelector('.admin-opt-price')?.addEventListener('blur', commit);
         row.querySelector('.admin-opt-remove').addEventListener('click', () => {
             row.remove();
             commit();
@@ -1575,7 +1614,7 @@ function initAdminPortal() {
         return optionsStr;
     };
 
-    window.populateAdminOptionRows = function(optionsStr = '', containerId = 'option-rows-container', stepIndex = null) {
+    window.populateAdminOptionRows = function(optionsStr = '', containerId = 'option-rows-container', stepIndex = null, showPrice = true, autoSave = true, namePlaceholder = 'e.g. Chocolate') {
         const container = document.getElementById(containerId);
         if (!container) return;
         container.innerHTML = '';
@@ -1584,10 +1623,10 @@ function initAdminPortal() {
 
         if (items.length === 0) {
             // The "add new step" panel starts with two blank rows to invite
-            // typing; an existing card that's already been saved with no
-            // options gets just one — it's editing, not a blank slate.
-            window.addAdminOptionRow('', '', containerId, stepIndex);
-            if (stepIndex === null) window.addAdminOptionRow('', '', containerId, stepIndex);
+            // typing; anything else pre-populates just one.
+            const isNewStepPanel = stepIndex === null && autoSave;
+            window.addAdminOptionRow('', '', containerId, stepIndex, showPrice, autoSave, namePlaceholder);
+            if (isNewStepPanel) window.addAdminOptionRow('', '', containerId, stepIndex, showPrice, autoSave, namePlaceholder);
             return;
         }
 
@@ -1595,13 +1634,15 @@ function initAdminPortal() {
             let name = item;
             let price = '';
 
-            const pregMatch = item.match(/\(\+\$?([0-9]+(?:\.[0-9]{1,2})?)\)/i);
-            if (pregMatch) {
-                price = pregMatch[1];
-                name = item.replace(/\(\+\$?([0-9]+(?:\.[0-9]{1,2})?)\)/gi, '').trim();
+            if (showPrice) {
+                const pregMatch = item.match(/\(\+\$?([0-9]+(?:\.[0-9]{1,2})?)\)/i);
+                if (pregMatch) {
+                    price = pregMatch[1];
+                    name = item.replace(/\(\+\$?([0-9]+(?:\.[0-9]{1,2})?)\)/gi, '').trim();
+                }
             }
 
-            window.addAdminOptionRow(name, price, containerId, stepIndex);
+            window.addAdminOptionRow(name, price, containerId, stepIndex, showPrice, autoSave, namePlaceholder);
         });
     };
 
@@ -1614,7 +1655,7 @@ function initAdminPortal() {
             if (needsOptions) {
                 const container = document.getElementById('option-rows-container');
                 if (container && container.children.length === 0) {
-                    window.populateAdminOptionRows('');
+                    window.populateAdminOptionRows('', 'option-rows-container', null, val !== 'social_discount');
                 }
             }
         }
@@ -1684,7 +1725,50 @@ function initAdminPortal() {
         const flatRate = fs.shipping_flat_rate || 0;
         const selectedStates = fs.shipping_states || [];
 
-        return `
+        const pickupChecked = fs.pickup_enabled !== false;
+        const deliveryChecked = fs.delivery_enabled !== false;
+        const deliveryFee = fs.delivery_fee || 0;
+        const pickupTimes = (fs.pickup_times || []).join(', ');
+        const deliveryTimes = (fs.delivery_times || []).join(', ');
+
+        // Reuses the same add/remove option-row editor as flavors/fillings
+        // (showPrice=false — these rows are just times, not priced add-ons)
+        // rather than inventing a second list-editing pattern for what's
+        // conceptually the same interaction: a baker building a short list
+        // of named items.
+        const methodBlock = (key, label, checked, times, extra = '') => `
+            <div style="margin-top:14px; padding-top:12px; border-top:1px dashed #f0d8e2;">
+                <label style="display:flex; align-items:center; gap:10px; cursor:pointer; font-size:0.85rem; font-weight:700; color:#5c1d37;">
+                    <input type="checkbox" id="fb-${key}-enabled-${i}" ${checked ? 'checked' : ''} onchange="document.getElementById('fb-${key}-config-${i}').style.display = this.checked ? 'block' : 'none';">
+                    Offer ${label}
+                </label>
+                <div id="fb-${key}-config-${i}" style="display:${checked ? 'block' : 'none'}; margin-top:10px;">
+                    ${extra}
+                    <span style="font-size:0.72rem; color:#888; font-weight:700; display:block; margin-bottom:6px;">Available Time Slots</span>
+                    <div id="fb-${key}-times-${i}" style="display:flex; flex-direction:column; gap:8px;"></div>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="addAdminOptionRow('', '', 'fb-${key}-times-${i}', null, false, false, 'e.g. 9:00 AM')" style="margin-top:8px; margin-bottom:10px; border-radius:10px; font-weight:700; color:var(--primary); border-color:var(--border-pink-subtle); font-size:0.78rem; padding:6px 12px;">+ Add Time Slot</button>
+                    <div>
+                        <button type="button" class="btn btn-sm btn-primary" style="font-size:0.75rem;" onclick="window.saveShippingOptions(${i})">Save Fulfillment Options</button>
+                        <span id="fb-${key}-save-msg-${i}" style="display:none; color:#16a34a; font-weight:700; margin-left:8px; font-size:0.78rem;">✓ Saved</span>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        const deliveryFeeHtml = `
+            <div style="max-width:160px; margin-bottom:10px;">
+                <span style="font-size:0.72rem; color:#e67399; font-weight:700; display:block; margin-bottom:4px;">Delivery Fee ($)</span>
+                <div style="display:flex; align-items:center; background:#fff7fa; border:1.5px solid #f0a8c2; border-radius:10px; padding:0 10px; height:38px;">
+                    <span style="color:#c23764; font-weight:800; margin-right:4px;">+$</span>
+                    <input type="number" id="fb-delivery-fee-${i}" min="0" step="0.50" value="${deliveryFee}" placeholder="0.00" style="border:none; background:transparent; width:100%; outline:none; font-weight:800; color:#2b0f1c; font-size:0.92rem; -moz-appearance:textfield;">
+                </div>
+            </div>
+        `;
+
+        const pickupBlock = methodBlock('pickup', 'Pickup', pickupChecked, pickupTimes);
+        const deliveryBlock = methodBlock('delivery', 'Delivery', deliveryChecked, deliveryTimes, deliveryFeeHtml);
+
+        return pickupBlock + deliveryBlock + `
             <div style="margin-top:14px; padding-top:12px; border-top:1px dashed #f0d8e2;">
                 <label style="display:flex; align-items:center; gap:10px; cursor:pointer; font-size:0.85rem; font-weight:700; color:#5c1d37;">
                     <input type="checkbox" id="fb-ship-enabled-${i}" ${shippingChecked ? 'checked' : ''} onchange="document.getElementById('fb-ship-config-${i}').style.display = this.checked ? 'block' : 'none';">
@@ -1779,17 +1863,27 @@ function initAdminPortal() {
             const isLocked = (f.type === 'products' || f.type === 'contact_info');
             
             let previewDetails = '';
-            if (['flavors', 'frosting', 'fillings', 'fulfillment', 'social_discount', 'select', 'chips'].includes(f.type)) {
+            if (f.type === 'fulfillment') {
+                // Pickup/Delivery each get their own enable toggle + time
+                // slot list, Delivery also gets its own fee, and Shipping
+                // keeps its existing states/rate config — no generic
+                // "Options" editor here at all, since this step's old
+                // shared options field was really just an unlabeled pickup
+                // time list with no way to offer delivery its own times or
+                // charge for it.
+                previewDetails = renderFulfillmentShippingBlock(i);
+            } else if (['flavors', 'frosting', 'fillings', 'social_discount', 'select', 'chips'].includes(f.type)) {
+                // Social discounts aren't priced add-ons — no Extra Charge
+                // field for that one type.
+                const showPrice = f.type !== 'social_discount';
+                const optionsLabel = showPrice ? 'Options &amp; Extra Charges:' : 'Options:';
                 previewDetails = `
                     <div style="margin-top: 8px; text-align:left;">
-                        <span style="font-size:0.75rem; color:#888; font-weight:700; display:block; margin-bottom:6px;">Options &amp; Extra Charges:</span>
+                        <span style="font-size:0.75rem; color:#888; font-weight:700; display:block; margin-bottom:6px;">${optionsLabel}</span>
                         <div id="existing-option-rows-${i}" class="admin-option-rows-inline" style="display:flex; flex-direction:column; gap:8px;"></div>
-                        <button type="button" class="btn btn-outline btn-sm" onclick="addAdminOptionRow('', '', 'existing-option-rows-${i}', ${i})" style="margin-top:8px; border-radius:10px; font-weight:700; color:var(--primary); border-color:var(--border-pink-subtle); font-size:0.78rem; padding:6px 12px;">+ Add Option</button>
+                        <button type="button" class="btn btn-outline btn-sm" onclick="addAdminOptionRow('', '', 'existing-option-rows-${i}', ${i}, ${showPrice})" style="margin-top:8px; border-radius:10px; font-weight:700; color:var(--primary); border-color:var(--border-pink-subtle); font-size:0.78rem; padding:6px 12px;">+ Add Option</button>
                     </div>
                 `;
-                if (f.type === 'fulfillment') {
-                    previewDetails += renderFulfillmentShippingBlock(i);
-                }
             } else if (f.type === 'terms') {
                 previewDetails = `
                     <div style="margin-top: 8px; display:flex; align-items:center; gap:10px; text-align:left;">
@@ -1823,7 +1917,7 @@ function initAdminPortal() {
                 `;
 
             return `
-                <div class="field-row" draggable="${!isLocked}" data-idx="${i}" style="background:#ffffff; border-radius:14px; padding:16px; border:1px solid #f0e4ea; box-shadow:0 4px 12px rgba(0,0,0,0.02); display:flex; align-items:flex-start; gap:16px; transition: all 0.2s ease;">
+                <div class="field-row" draggable="${!isLocked}" data-idx="${i}" style="background:#ffffff; border-radius:14px; padding:16px 10px; border:1px solid #f0e4ea; box-shadow:0 4px 12px rgba(0,0,0,0.02); display:flex; align-items:flex-start; gap:12px; transition: all 0.2s ease;">
                     <!-- Drag handle / lock -->
                     ${dragHandleHTML}
                     
@@ -1858,8 +1952,16 @@ function initAdminPortal() {
         // container exists in the DOM — can't run this inside the template
         // string above, since that's still being assembled into innerHTML.
         window._customFields.forEach((f, i) => {
-            if (['flavors', 'frosting', 'fillings', 'fulfillment', 'social_discount', 'select', 'chips'].includes(f.type)) {
-                window.populateAdminOptionRows(f.options || '', 'existing-option-rows-' + i, i);
+            if (['flavors', 'frosting', 'fillings', 'social_discount', 'select', 'chips'].includes(f.type)) {
+                const showPrice = f.type !== 'social_discount';
+                window.populateAdminOptionRows(f.options || '', 'existing-option-rows-' + i, i, showPrice);
+            } else if (f.type === 'fulfillment') {
+                const fs = window._fulfillmentSettings || {};
+                // stepIndex is null for both — these save through
+                // saveShippingOptions() below (reads the rows straight off
+                // the DOM), not through updateField()'s per-step autosave.
+                window.populateAdminOptionRows((fs.pickup_times || []).join(', '), 'fb-pickup-times-' + i, null, false, false, 'e.g. 9:00 AM');
+                window.populateAdminOptionRows((fs.delivery_times || []).join(', '), 'fb-delivery-times-' + i, null, false, false, 'e.g. 9:00 AM');
             }
         });
 
@@ -3674,6 +3776,11 @@ window.toggleAllFbShippingStates = function(i, checked) {
     document.querySelectorAll('.fb-ship-state-cb-' + i).forEach(cb => { cb.checked = checked; });
 };
 
+// Shared by the Pickup, Delivery, and Shipping "Save" buttons within one
+// fulfillment step card — always sends the full current state of all
+// three methods together (not just whichever section's button was
+// clicked), so the three sub-sections can never drift out of sync with
+// what's actually saved server-side.
 window.saveShippingOptions = function(i) {
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
@@ -3681,6 +3788,11 @@ window.saveShippingOptions = function(i) {
     const rateModeInput = document.querySelector(`input[name="fb-ship-rate-mode-${i}"]:checked`);
 
     const payload = {
+        pickup_enabled: document.getElementById('fb-pickup-enabled-' + i)?.checked || false,
+        pickup_times: window.serializeOptionRowsFrom('fb-pickup-times-' + i).split(',').map(s => s.trim()).filter(Boolean),
+        delivery_enabled: document.getElementById('fb-delivery-enabled-' + i)?.checked || false,
+        delivery_times: window.serializeOptionRowsFrom('fb-delivery-times-' + i).split(',').map(s => s.trim()).filter(Boolean),
+        delivery_fee: parseFloat(document.getElementById('fb-delivery-fee-' + i)?.value || '0'),
         shipping_enabled: document.getElementById('fb-ship-enabled-' + i)?.checked || false,
         shipping_states: shippingStates,
         shipping_rate_mode: rateModeInput ? rateModeInput.value : 'flat',
@@ -3700,16 +3812,18 @@ window.saveShippingOptions = function(i) {
     .then(data => {
         if (data.success) {
             window._fulfillmentSettings = data.settings;
-            const msg = document.getElementById('fb-ship-save-msg-' + i);
-            if (msg) { msg.style.display = 'inline'; setTimeout(() => msg.style.display = 'none', 2500); }
-            if (typeof showToast === 'function') showToast('Shipping options saved!');
+            ['pickup', 'delivery', 'ship'].forEach(key => {
+                const msg = document.getElementById('fb-' + key + '-save-msg-' + i);
+                if (msg) { msg.style.display = 'inline'; setTimeout(() => msg.style.display = 'none', 2500); }
+            });
+            if (typeof showToast === 'function') showToast('Fulfillment options saved!');
         } else {
-            alert(data.message || 'Error saving shipping options.');
+            alert(data.message || 'Error saving fulfillment options.');
         }
     })
     .catch(err => {
-        console.error('Save shipping options error:', err);
-        alert('An error occurred while saving shipping options.');
+        console.error('Save fulfillment options error:', err);
+        alert('An error occurred while saving fulfillment options.');
     });
 };
 

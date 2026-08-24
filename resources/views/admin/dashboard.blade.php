@@ -799,6 +799,9 @@
                                             @endif
                                         </p>
                                     @endif
+                                    @if($order->fulfillment_type == 'delivery' && $order->delivery_fee > 0)
+                                        <p><strong>Delivery Fee:</strong> ${{ number_format($order->delivery_fee, 2) }}</p>
+                                    @endif
 
                                     @if(!empty($order->items) && is_array($order->items))
                                         <div class="order-items-section" style="margin-top:12px;">
@@ -913,6 +916,7 @@
                                             'shippingAddress' => $order->shipping_address,
                                             'shippingState' => $order->shipping_state,
                                             'shippingFee' => number_format((float) ($order->shipping_fee ?? 0), 2),
+                                            'deliveryFee' => number_format((float) ($order->delivery_fee ?? 0), 2),
                                             'dueDateFormatted' => $dueDate->format('M d, Y'),
                                             'timeSlot' => $order->time_slot,
                                             'isUrgent' => $isUrgent,
@@ -1299,6 +1303,7 @@
                             <p><strong>Phone:</strong> ${esc(order.clientPhone)} | <strong>Email:</strong> ${esc(order.clientEmail)}</p>
                             <p><strong>Fulfillment:</strong> ${esc((order.fulfillmentType || '').toUpperCase())} ${order.deliveryAddress ? '(' + esc(order.deliveryAddress) + ')' : ''}</p>
                             ${order.fulfillmentType === 'shipping' ? `<p><strong>Ship To:</strong> ${esc(order.shippingState || '')} — ${esc(order.shippingAddress || '')}</p><p><strong>Shipping Fee:</strong> ${parseFloat(order.shippingFee) > 0 ? '$' + esc(order.shippingFee) : 'TBD — follow up with customer'}</p>` : ''}
+                            ${order.fulfillmentType === 'delivery' && parseFloat(order.deliveryFee) > 0 ? `<p><strong>Delivery Fee:</strong> $${esc(order.deliveryFee)}</p>` : ''}
                             ${order.items && order.items.length ? `<div style="margin-top:12px;"><strong style="display:block; margin-bottom:6px; font-size:0.85rem; color:#64748b; text-transform:uppercase; letter-spacing:0.05em;">Order Items</strong>${order.items.map(i => `<p style="font-size:1.1rem; color:#1e293b; margin:2px 0;">${esc(i)}</p>`).join('')}</div>` : ''}
                             ${order.flavors ? `<p style="font-size:1.1rem; font-weight:600; color:#1e293b; margin-top:12px;"><strong>Flavors:</strong> ${esc(order.flavors)}</p>` : ''}
                             ${order.frosting ? `<p style="font-size:1.1rem; font-weight:600; color:#1e293b; margin-top:6px;"><strong>Frosting:</strong> ${esc(order.frosting)}</p>` : ''}

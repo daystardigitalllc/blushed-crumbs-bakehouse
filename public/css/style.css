@@ -1,4 +1,15 @@
 /* Blushed Crumbs Bakehouse & BakeBox Admin Style System */
+
+/* Order Form Builder's per-option "Extra Charge" input (app.js's
+   addAdminOptionRow) — the native up/down spinner arrows ate a chunk of
+   an already-narrow column's visible width, which is what actually made
+   the digits hard to read on desktop, not a color contrast problem. */
+.admin-opt-price::-webkit-inner-spin-button,
+.admin-opt-price::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
 :root {
     --primary: #e67399;
     --primary-hover: #d25a82;

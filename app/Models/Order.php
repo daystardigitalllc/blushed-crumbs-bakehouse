@@ -25,6 +25,7 @@ class Order extends Model
         'shipping_address',
         'shipping_state',
         'shipping_fee',
+        'delivery_fee',
         'items',
         'flavors',
         'frosting',

@@ -313,12 +313,25 @@ class AdminController extends Controller
             'shipping_states.*' => 'string|in:' . implode(',', $validAbbrs),
             'shipping_rate_mode' => 'sometimes|string|in:flat,tbd',
             'shipping_flat_rate' => 'sometimes|numeric|min:0',
+            'pickup_enabled' => 'sometimes|boolean',
+            'pickup_times' => 'sometimes|array',
+            'pickup_times.*' => 'string|max:50',
+            'delivery_enabled' => 'sometimes|boolean',
+            'delivery_times' => 'sometimes|array',
+            'delivery_times.*' => 'string|max:50',
+            'delivery_fee' => 'sometimes|numeric|min:0',
         ]);
 
         $shippingEnabled = $request->has('shipping_enabled') ? $request->boolean('shipping_enabled') : $current['shipping_enabled'];
         $shippingStates = $request->has('shipping_states') ? ($validated['shipping_states'] ?? []) : $current['shipping_states'];
         $shippingRateMode = $validated['shipping_rate_mode'] ?? $current['shipping_rate_mode'];
         $shippingFlatRate = $request->has('shipping_flat_rate') ? (float) $validated['shipping_flat_rate'] : (float) $current['shipping_flat_rate'];
+
+        $pickupEnabled = $request->has('pickup_enabled') ? $request->boolean('pickup_enabled') : $current['pickup_enabled'];
+        $pickupTimes = $request->has('pickup_times') ? ($validated['pickup_times'] ?? []) : $current['pickup_times'];
+        $deliveryEnabled = $request->has('delivery_enabled') ? $request->boolean('delivery_enabled') : $current['delivery_enabled'];
+        $deliveryTimes = $request->has('delivery_times') ? ($validated['delivery_times'] ?? []) : $current['delivery_times'];
+        $deliveryFee = $request->has('delivery_fee') ? (float) $validated['delivery_fee'] : (float) $current['delivery_fee'];
 
         if ($shippingEnabled) {
             if (empty($shippingStates)) {
@@ -335,7 +348,19 @@ class AdminController extends Controller
             }
         }
 
+        if (!$pickupEnabled && !$deliveryEnabled && !$shippingEnabled) {
+            return response()->json([
+                'success' => false,
+                'message' => 'At least one fulfillment method (Pickup, Delivery, or Shipping) must stay enabled.',
+            ], 422);
+        }
+
         $settings = [
+            'pickup_enabled' => $pickupEnabled,
+            'pickup_times' => $pickupTimes,
+            'delivery_enabled' => $deliveryEnabled,
+            'delivery_times' => $deliveryTimes,
+            'delivery_fee' => $deliveryFee,
             'shipping_enabled' => $shippingEnabled,
             'shipping_states' => $shippingStates,
             'shipping_rate_mode' => $shippingRateMode,

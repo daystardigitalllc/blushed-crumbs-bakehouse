@@ -1034,15 +1034,38 @@ class Tenant extends Model implements TenancyContract
     }
 
     /**
-     * Which fulfillment methods the baker offers on their order form, plus
-     * shipping config. Pickup and delivery are always on — there's no admin
-     * toggle for either, bakers are expected to offer at least one and
-     * disabling both would leave an order form with no way to receive an
-     * order. Shipping is the only genuinely optional method.
+     * Which fulfillment methods the baker offers on their order form, their
+     * per-method time slots, and shipping config. Pickup and delivery each
+     * default to on (matches every tenant's behavior before these became
+     * real toggles), but a baker can now turn either off — with one safety
+     * net: if a saved config would leave nothing enabled at all (no pickup,
+     * no delivery, no shipping), pickup is forced back on, since an order
+     * form with zero fulfillment methods has no way to receive an order.
+     *
+     * pickup_times falls back to the fulfillment step's old shared
+     * `options` list (comma-separated time slots — the only kind of value
+     * that field ever held) when fulfillment_settings has never been saved
+     * — so every existing tenant's already-configured time slots keep
+     * working exactly as before with no manual migration, until a baker
+     * (or an admin, on their behalf) explicitly saves pickup/delivery
+     * settings through the new UI, at which point the real stored value
+     * takes over.
      */
     public function normalizedFulfillmentSettings(): array
     {
+        $defaultTimes = ['8:30 AM', '9:00 AM', '9:30 AM', '10:00 AM', '10:30 AM'];
+
+        $legacyStep = collect($this->form_schema ?? [])->first(fn ($step) => ($step['type'] ?? null) === 'fulfillment');
+        $legacyTimes = !empty($legacyStep['options'])
+            ? array_values(array_filter(array_map('trim', explode(',', $legacyStep['options']))))
+            : [];
+
         $defaults = [
+            'pickup_enabled' => true,
+            'pickup_times' => $legacyTimes ?: $defaultTimes,
+            'delivery_enabled' => true,
+            'delivery_times' => $defaultTimes,
+            'delivery_fee' => 0,
             'shipping_enabled' => false,
             'shipping_states' => [],
             'shipping_rate_mode' => 'flat',
@@ -1050,11 +1073,13 @@ class Tenant extends Model implements TenancyContract
         ];
 
         $raw = is_array($this->fulfillment_settings) ? $this->fulfillment_settings : [];
+        $settings = array_merge($defaults, $raw);
 
-        return array_merge($defaults, $raw, [
-            'pickup_enabled' => true,
-            'delivery_enabled' => true,
-        ]);
+        if (empty($settings['pickup_enabled']) && empty($settings['delivery_enabled']) && empty($settings['shipping_enabled'])) {
+            $settings['pickup_enabled'] = true;
+        }
+
+        return $settings;
     }
 
     /**

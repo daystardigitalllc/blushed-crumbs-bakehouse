@@ -138,6 +138,7 @@ class StorefrontController extends Controller
             'shipping_address' => 'nullable|string|max:500',
             'shipping_state' => 'nullable|string|max:2',
             'shipping_fee' => 'nullable|numeric|min:0',
+            'delivery_fee' => 'nullable|numeric|min:0',
             'special_notes' => 'nullable|string|max:2000',
             'allergies' => 'nullable|string|max:1000',
             'total_price' => 'nullable|numeric',
@@ -151,6 +152,7 @@ class StorefrontController extends Controller
         $shippingAddress = isset($validated['shipping_address']) ? strip_tags(trim($validated['shipping_address'])) : null;
         $shippingState = isset($validated['shipping_state']) ? strtoupper(strip_tags(trim($validated['shipping_state']))) : null;
         $shippingFee = isset($validated['shipping_fee']) ? (float) $validated['shipping_fee'] : 0;
+        $deliveryFee = isset($validated['delivery_fee']) ? (float) $validated['delivery_fee'] : 0;
         $specialNotes = isset($validated['special_notes']) ? strip_tags(trim($validated['special_notes'])) : null;
         $allergies = isset($validated['allergies']) ? strip_tags(trim($validated['allergies'])) : null;
 
@@ -218,6 +220,7 @@ class StorefrontController extends Controller
             'shipping_address' => $shippingAddress,
             'shipping_state' => $shippingState,
             'shipping_fee' => $shippingFee,
+            'delivery_fee' => $deliveryFee,
             'items' => $items ?? [],
             'flavors' => $flavors ?? [],
             'frosting' => $frosting ?? [],

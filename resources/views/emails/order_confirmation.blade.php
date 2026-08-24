@@ -58,6 +58,12 @@
                     <div class="info-value">{{ $order->delivery_address }}</div>
                 </div>
                 @endif
+                @if($order->fulfillment_type === 'delivery' && $order->delivery_fee > 0)
+                <div class="info-row">
+                    <div class="info-label">Delivery Fee:</div>
+                    <div class="info-value">${{ number_format($order->delivery_fee, 2) }}</div>
+                </div>
+                @endif
                 @if($order->fulfillment_type === 'shipping')
                 <div class="info-row">
                     <div class="info-label">Ship To State:</div>

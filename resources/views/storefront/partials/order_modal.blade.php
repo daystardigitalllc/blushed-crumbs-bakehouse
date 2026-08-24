@@ -177,8 +177,12 @@
 
                             <div id="time-slot-wrapper">
                                 <p style="text-align:left; margin-top: 20px; font-weight: 600; color: var(--dark-text);">Select Time Frame</p>
-                                <div class="time-radio-grid" style="display:flex; gap:10px; flex-wrap:wrap; margin-top:10px;">
-                                    @php $timeSlots = !empty($options) ? $options : ['8:30 AM', '9:00 AM', '9:30 AM', '10:00 AM', '10:30 AM']; @endphp
+                                <div id="time-radio-grid" class="time-radio-grid" style="display:flex; gap:10px; flex-wrap:wrap; margin-top:10px;">
+                                    {{-- Initial paint assumes Pickup (the default active method below) —
+                                         updateFulfillmentWrappers() in app.js swaps this to the Delivery
+                                         list the moment a customer picks Delivery instead, or on load if
+                                         Pickup itself isn't offered. --}}
+                                    @php $timeSlots = !empty($fulfillmentSettings['pickup_times']) ? $fulfillmentSettings['pickup_times'] : ['8:30 AM', '9:00 AM', '9:30 AM', '10:00 AM', '10:30 AM']; @endphp
                                     @foreach($timeSlots as $slotIndex => $slot)
                                         <label class="time-radio-card" style="background:#fff; border:1px solid #ddd; padding:8px 16px; border-radius:8px; cursor:pointer;">
                                             <input type="radio" name="order-time" value="{{ $slot }}" {{ $slotIndex === 2 ? 'checked' : '' }}> {{ $slot }}
