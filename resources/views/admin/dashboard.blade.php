@@ -16,6 +16,8 @@
 <script>
     window._serverFormSchema = @json($serverFormSchema);
     window._serverBookingSettings = @json($serverBookingSettings);
+    window._fulfillmentSettings = @json($fulfillmentSettings);
+    window._usStateAbbrs = @json(collect($usStates)->pluck('abbr')->values());
 </script>
 <!-- Quill.js WYSIWYG Editor -->
 <link href="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.snow.css" rel="stylesheet" />
@@ -787,6 +789,16 @@
                                             ({{ $order->delivery_address }})
                                         @endif
                                     </p>
+                                    @if($order->fulfillment_type == 'shipping')
+                                        <p><strong>Ship To:</strong> {{ $order->shipping_state }} — {{ $order->shipping_address }}</p>
+                                        <p><strong>Shipping Fee:</strong>
+                                            @if($order->shipping_fee > 0)
+                                                ${{ number_format($order->shipping_fee, 2) }}
+                                            @else
+                                                TBD — follow up with customer
+                                            @endif
+                                        </p>
+                                    @endif
 
                                     @if(!empty($order->items) && is_array($order->items))
                                         <div class="order-items-section" style="margin-top:12px;">
@@ -898,6 +910,9 @@
                                             'clientEmail' => $order->client_email,
                                             'fulfillmentType' => $order->fulfillment_type,
                                             'deliveryAddress' => $order->delivery_address,
+                                            'shippingAddress' => $order->shipping_address,
+                                            'shippingState' => $order->shipping_state,
+                                            'shippingFee' => number_format((float) ($order->shipping_fee ?? 0), 2),
                                             'dueDateFormatted' => $dueDate->format('M d, Y'),
                                             'timeSlot' => $order->time_slot,
                                             'isUrgent' => $isUrgent,
@@ -1283,6 +1298,7 @@
                             <h4 style="margin:0 0 10px; font-size:1.15rem; font-weight:700; color:var(--admin-heading);">#${esc(order.orderNumber)} - ${esc(order.clientName)}</h4>
                             <p><strong>Phone:</strong> ${esc(order.clientPhone)} | <strong>Email:</strong> ${esc(order.clientEmail)}</p>
                             <p><strong>Fulfillment:</strong> ${esc((order.fulfillmentType || '').toUpperCase())} ${order.deliveryAddress ? '(' + esc(order.deliveryAddress) + ')' : ''}</p>
+                            ${order.fulfillmentType === 'shipping' ? `<p><strong>Ship To:</strong> ${esc(order.shippingState || '')} — ${esc(order.shippingAddress || '')}</p><p><strong>Shipping Fee:</strong> ${parseFloat(order.shippingFee) > 0 ? '$' + esc(order.shippingFee) : 'TBD — follow up with customer'}</p>` : ''}
                             ${order.items && order.items.length ? `<div style="margin-top:12px;"><strong style="display:block; margin-bottom:6px; font-size:0.85rem; color:#64748b; text-transform:uppercase; letter-spacing:0.05em;">Order Items</strong>${order.items.map(i => `<p style="font-size:1.1rem; color:#1e293b; margin:2px 0;">${esc(i)}</p>`).join('')}</div>` : ''}
                             ${order.flavors ? `<p style="font-size:1.1rem; font-weight:600; color:#1e293b; margin-top:12px;"><strong>Flavors:</strong> ${esc(order.flavors)}</p>` : ''}
                             ${order.frosting ? `<p style="font-size:1.1rem; font-weight:600; color:#1e293b; margin-top:6px;"><strong>Frosting:</strong> ${esc(order.frosting)}</p>` : ''}
@@ -3319,6 +3335,7 @@
                             </div>
                         </div>
                     </div>
+
                 </div>
 
                 <!-- SECTION 3: Plan & Domains -->

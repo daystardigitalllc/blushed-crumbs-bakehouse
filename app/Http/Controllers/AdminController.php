@@ -93,6 +93,8 @@ class AdminController extends Controller
         $products = Product::where('tenant_id', $tenant->id)->orderBy('sort_order')->get();
         $presaleItems = PresaleItem::where('tenant_id', $tenant->id)->orderBy('sort_order')->get();
         $presaleSettings = $tenant->normalizedPresaleSettings();
+        $fulfillmentSettings = $tenant->normalizedFulfillmentSettings();
+        $usStates = config('cottage_food_laws.states', []);
         $reviews = Review::where('tenant_id', $tenant->id)->latest()->get();
         $gallery = GalleryItem::where('tenant_id', $tenant->id)->latest()->get();
         $supportTickets = SupportTicket::where('tenant_id', $tenant->id)->latest()->get();
@@ -195,7 +197,7 @@ class AdminController extends Controller
 
         return view('admin.dashboard', compact(
             'tenant', 'urgentOrders', 'allOrders', 'invoices',
-            'products', 'presaleItems', 'presaleSettings', 'reviews', 'gallery', 'supportTickets',
+            'products', 'presaleItems', 'presaleSettings', 'fulfillmentSettings', 'usStates', 'reviews', 'gallery', 'supportTickets',
             'customers', 'totalRevenue', 'pendingOrders', 'customerCount',
             'serverBookingSettings', 'siteContent', 'emailSubscribers', 'emailCampaigns',
             'onboardingChecklist', 'onboardingComplete',
@@ -272,6 +274,64 @@ class AdminController extends Controller
             'success' => true,
             'message' => 'Booking availability settings saved!',
             'settings' => $tenant->booking_settings,
+        ]);
+    }
+
+    /**
+     * Purely a shipping-config endpoint — pickup/delivery are always on
+     * (see Tenant::normalizedFulfillmentSettings()) and have no toggle
+     * anywhere, so this only ever deals with the shipping fields, posted
+     * from the Order Form Builder's fulfillment step card.
+     */
+    public function saveFulfillmentSettings(Request $request)
+    {
+        $tenant = $this->tenant($request);
+        $current = $tenant->normalizedFulfillmentSettings();
+
+        $validAbbrs = array_column(config('cottage_food_laws.states', []), 'abbr');
+
+        $validated = $request->validate([
+            'shipping_enabled' => 'sometimes|boolean',
+            'shipping_states' => 'sometimes|array',
+            'shipping_states.*' => 'string|in:' . implode(',', $validAbbrs),
+            'shipping_rate_mode' => 'sometimes|string|in:flat,tbd',
+            'shipping_flat_rate' => 'sometimes|numeric|min:0',
+        ]);
+
+        $shippingEnabled = $request->has('shipping_enabled') ? $request->boolean('shipping_enabled') : $current['shipping_enabled'];
+        $shippingStates = $request->has('shipping_states') ? ($validated['shipping_states'] ?? []) : $current['shipping_states'];
+        $shippingRateMode = $validated['shipping_rate_mode'] ?? $current['shipping_rate_mode'];
+        $shippingFlatRate = $request->has('shipping_flat_rate') ? (float) $validated['shipping_flat_rate'] : (float) $current['shipping_flat_rate'];
+
+        if ($shippingEnabled) {
+            if (empty($shippingStates)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Select at least one state you ship to.',
+                ], 422);
+            }
+            if ($shippingRateMode === 'flat' && $shippingFlatRate <= 0) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Enter a flat shipping rate greater than $0, or switch to "TBD".',
+                ], 422);
+            }
+        }
+
+        $settings = [
+            'shipping_enabled' => $shippingEnabled,
+            'shipping_states' => $shippingStates,
+            'shipping_rate_mode' => $shippingRateMode,
+            'shipping_flat_rate' => $shippingFlatRate,
+        ];
+
+        $tenant->fulfillment_settings = $settings;
+        $tenant->save();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Fulfillment options saved!',
+            'settings' => $settings,
         ]);
     }
 
