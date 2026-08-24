@@ -213,7 +213,24 @@ class AdminController extends Controller
             'schema' => 'required|array',
         ]);
 
-        $tenant->form_schema = $request->schema;
+        // Every step already gets a stable 'id' client-side the moment it's
+        // created (see the add-field-form handler and ensureCoreStepsExist()
+        // in app.js) — confirmed present on every step across every live
+        // tenant's saved schema as of 2026-08-24, so this is defense-in-depth
+        // rather than a real backfill. Per-product flavor list linking
+        // (Product::flavor_step_key) matches against this id, so a step
+        // arriving here without one — a hand-crafted API call, a future bug
+        // upstream — would silently be impossible to link to, hence backing
+        // it up here too rather than trusting the client alone.
+        $schema = array_map(function ($step) {
+            if (empty($step['id'])) {
+                $step['id'] = 'step_' . Str::random(12);
+            }
+
+            return $step;
+        }, $request->schema);
+
+        $tenant->form_schema = $schema;
         $tenant->save();
 
         return response()->json([
