@@ -1489,14 +1489,22 @@ function initAdminPortal() {
     }
 
     // Dynamic Admin Option Builder Functions
-    window.addAdminOptionRow = function(name = '', price = '') {
-        const container = document.getElementById('option-rows-container');
+    // Shared by two callers: the "Add Step or Field" panel's option list
+    // (container 'option-rows-container', stepIndex null — nothing to save
+    // to yet, just fills the form's hidden #field-options input) and each
+    // already-added flavors/frosting/fillings/etc. card's inline editor
+    // (its own 'existing-option-rows-N' container, stepIndex N — commits
+    // straight through updateField(), which auto-saves on blur same as
+    // every other editable field on a step card). One parsing/serializing
+    // implementation for both, so they can't drift out of sync.
+    window.addAdminOptionRow = function(name = '', price = '', containerId = 'option-rows-container', stepIndex = null) {
+        const container = document.getElementById(containerId);
         if (!container) return;
 
         const row = document.createElement('div');
         row.className = 'admin-option-item-row';
         row.style.cssText = 'display:flex; gap:10px; align-items:center; background:#fff; padding:8px 12px; border-radius:12px; border:1px solid #f0e4ea; box-shadow:0 2px 6px rgba(0,0,0,0.03);';
-        
+
         const formattedPrice = (price !== '' && !isNaN(price)) ? parseFloat(price).toFixed(2) : '';
 
         row.innerHTML = `
@@ -1511,13 +1519,30 @@ function initAdminPortal() {
                     <input type="number" step="0.50" min="0" class="admin-opt-price" value="${formattedPrice}" placeholder="0.00" style="border:none; background:transparent; width:100%; outline:none; font-weight:700; color:#5c1d37; font-size:0.92rem;">
                 </div>
             </div>
-            <button type="button" class="btn btn-outline btn-sm" onclick="this.parentElement.remove()" style="color:#dc3545; border-color:#f8c6d7; padding:8px 12px; border-radius:10px; align-self:flex-end; height:42px;" title="Remove Option">✕</button>
+            <button type="button" class="btn btn-outline btn-sm admin-opt-remove" style="color:#dc3545; border-color:#f8c6d7; padding:8px 12px; border-radius:10px; align-self:flex-end; height:42px;" title="Remove Option">✕</button>
         `;
         container.appendChild(row);
+
+        const commit = () => {
+            const str = window.serializeOptionRowsFrom(containerId);
+            if (stepIndex !== null) {
+                window.updateField(stepIndex, 'options', str);
+            } else {
+                const hiddenOptionsInput = document.getElementById('field-options');
+                if (hiddenOptionsInput) hiddenOptionsInput.value = str;
+            }
+        };
+
+        row.querySelector('.admin-opt-name').addEventListener('blur', commit);
+        row.querySelector('.admin-opt-price').addEventListener('blur', commit);
+        row.querySelector('.admin-opt-remove').addEventListener('click', () => {
+            row.remove();
+            commit();
+        });
     };
 
-    window.serializeAdminOptions = function() {
-        const rows = document.querySelectorAll('.admin-option-item-row');
+    window.serializeOptionRowsFrom = function(containerId) {
+        const rows = document.querySelectorAll('#' + containerId + ' .admin-option-item-row');
         const optionsArray = [];
 
         rows.forEach(row => {
@@ -1538,7 +1563,11 @@ function initAdminPortal() {
             }
         });
 
-        const optionsStr = optionsArray.join(', ');
+        return optionsArray.join(', ');
+    };
+
+    window.serializeAdminOptions = function() {
+        const optionsStr = window.serializeOptionRowsFrom('option-rows-container');
         const hiddenOptionsInput = document.getElementById('field-options');
         if (hiddenOptionsInput) {
             hiddenOptionsInput.value = optionsStr;
@@ -1546,18 +1575,22 @@ function initAdminPortal() {
         return optionsStr;
     };
 
-    window.populateAdminOptionRows = function(optionsStr = '') {
-        const container = document.getElementById('option-rows-container');
+    window.populateAdminOptionRows = function(optionsStr = '', containerId = 'option-rows-container', stepIndex = null) {
+        const container = document.getElementById(containerId);
         if (!container) return;
         container.innerHTML = '';
 
-        if (!optionsStr) {
-            window.addAdminOptionRow('', '');
-            window.addAdminOptionRow('', '');
+        const items = (optionsStr || '').split(',').map(s => s.trim()).filter(Boolean);
+
+        if (items.length === 0) {
+            // The "add new step" panel starts with two blank rows to invite
+            // typing; an existing card that's already been saved with no
+            // options gets just one — it's editing, not a blank slate.
+            window.addAdminOptionRow('', '', containerId, stepIndex);
+            if (stepIndex === null) window.addAdminOptionRow('', '', containerId, stepIndex);
             return;
         }
 
-        const items = optionsStr.split(',').map(s => s.trim()).filter(Boolean);
         items.forEach(item => {
             let name = item;
             let price = '';
@@ -1568,13 +1601,8 @@ function initAdminPortal() {
                 name = item.replace(/\(\+\$?([0-9]+(?:\.[0-9]{1,2})?)\)/gi, '').trim();
             }
 
-            window.addAdminOptionRow(name, price);
+            window.addAdminOptionRow(name, price, containerId, stepIndex);
         });
-
-        if (items.length === 0) {
-            window.addAdminOptionRow('', '');
-            window.addAdminOptionRow('', '');
-        }
     };
 
     // Form Studio Schema & Field Builder Handler
@@ -1753,9 +1781,10 @@ function initAdminPortal() {
             let previewDetails = '';
             if (['flavors', 'frosting', 'fillings', 'fulfillment', 'social_discount', 'select', 'chips'].includes(f.type)) {
                 previewDetails = `
-                    <div style="margin-top: 8px;">
-                        <span style="font-size:0.75rem; color:#888; font-weight:700; display:block; margin-bottom:4px; text-align:left;">Options (click text to edit):</span>
-                        <span style="font-size:0.8rem; color:#5c1d37; background:#fff; border:1px solid #f8c6d7; border-radius:8px; padding:4px 8px; cursor:text; display:inline-block; text-align:left; word-break:break-all;" contenteditable="true" onblur="updateField(${i}, 'options', this.innerText)" title="Edit Options (comma separated)">${f.options || '—'}</span>
+                    <div style="margin-top: 8px; text-align:left;">
+                        <span style="font-size:0.75rem; color:#888; font-weight:700; display:block; margin-bottom:6px;">Options &amp; Extra Charges:</span>
+                        <div id="existing-option-rows-${i}" class="admin-option-rows-inline" style="display:flex; flex-direction:column; gap:8px;"></div>
+                        <button type="button" class="btn btn-outline btn-sm" onclick="addAdminOptionRow('', '', 'existing-option-rows-${i}', ${i})" style="margin-top:8px; border-radius:10px; font-weight:700; color:var(--primary); border-color:var(--border-pink-subtle); font-size:0.78rem; padding:6px 12px;">+ Add Option</button>
                     </div>
                 `;
                 if (f.type === 'fulfillment') {
@@ -1824,6 +1853,15 @@ function initAdminPortal() {
                 </div>
             `;
         }).join('');
+
+        // Populate each option-bearing step's row editor now that its
+        // container exists in the DOM — can't run this inside the template
+        // string above, since that's still being assembled into innerHTML.
+        window._customFields.forEach((f, i) => {
+            if (['flavors', 'frosting', 'fillings', 'fulfillment', 'social_discount', 'select', 'chips'].includes(f.type)) {
+                window.populateAdminOptionRows(f.options || '', 'existing-option-rows-' + i, i);
+            }
+        });
 
         // Drag-and-drop reorder handlers on visual card rows
         const rows = container.querySelectorAll('.field-row');
