@@ -240,6 +240,32 @@ class AdminController extends Controller
         ]);
     }
 
+    /**
+     * Some bakers price by discretion (rush fees, special-order haggling,
+     * etc.) and don't want the customer anchoring on a total that might
+     * change before the baker follows up with a real quote. Defaults to
+     * true — showing the running total is what every tenant already got
+     * before this setting existed, so leaving it on preserves that for
+     * everyone unless a baker opts out.
+     */
+    public function saveOrderTotalVisibility(Request $request)
+    {
+        $tenant = $this->tenant($request);
+
+        $validated = $request->validate([
+            'show_order_total' => 'required|boolean',
+        ]);
+
+        $tenant->show_order_total = $validated['show_order_total'];
+        $tenant->save();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Order total visibility saved!',
+            'show_order_total' => $tenant->show_order_total,
+        ]);
+    }
+
     public function saveOrderFormDesign(Request $request)
     {
         $tenant = $this->tenant($request);

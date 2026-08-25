@@ -171,6 +171,7 @@ Route::middleware(['auth', 'tenant.owner'])->prefix('dashboard')->group(function
     Route::post('/settings/booking', [AdminController::class, 'saveBookingSettings'])->name('admin.settings.booking.save');
     Route::post('/settings/fulfillment', [AdminController::class, 'saveFulfillmentSettings'])->name('admin.settings.fulfillment.save');
     Route::post('/settings/presale', [AdminController::class, 'savePresaleSettings'])->name('admin.settings.presale.save');
+    Route::post('/settings/order-total-visibility', [AdminController::class, 'saveOrderTotalVisibility'])->name('admin.settings.order-total-visibility.save');
     Route::post('/presale-items', [AdminController::class, 'storePresaleItem'])->name('admin.presale-items.store');
     Route::put('/presale-items/{id}', [AdminController::class, 'updatePresaleItem'])->name('admin.presale-items.update');
     Route::delete('/presale-items/{id}', [AdminController::class, 'destroyPresaleItem'])->name('admin.presale-items.destroy');

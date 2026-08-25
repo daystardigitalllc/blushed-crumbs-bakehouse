@@ -83,6 +83,7 @@ class Tenant extends Model implements TenancyContract
         'onboarding_completed_at',
         'active_onboarding_draft_id',
         'max_reviews_display',
+        'show_order_total',
         'is_active',
         'is_demo',
     ];
@@ -103,6 +104,7 @@ class Tenant extends Model implements TenancyContract
         'onboarding_completed' => 'boolean',
         'onboarding_started_at' => 'datetime',
         'onboarding_completed_at' => 'datetime',
+        'show_order_total' => 'boolean',
         'is_active' => 'boolean',
         'is_demo' => 'boolean',
         'calendar_configured_at' => 'datetime',

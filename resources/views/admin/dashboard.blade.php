@@ -3167,6 +3167,20 @@
 
                 <!-- SECTION 1: Brand & Theme -->
                 <div id="settings-sect-brand">
+                    <!-- ORDER TOTAL VISIBILITY CARD -->
+                    <div class="form-builder-card" style="border:2px solid var(--primary); background:var(--theme-section-bg, #fff7fa); margin-bottom:20px;">
+                        <div class="settings-toggle-row">
+                            <div>
+                                <strong>Show order total to customers</strong>
+                                <p style="font-size:0.82rem; color:#888; margin-top:2px;">When on, customers see a running total as they fill out the order form. Turn this off if your pricing depends on your discretion and you'd rather follow up with the real total yourself.</p>
+                            </div>
+                            <label class="toggle-switch">
+                                <input type="checkbox" id="show-order-total-toggle" {{ ($tenant->show_order_total ?? true) ? 'checked' : '' }} onchange="window.saveOrderTotalVisibility()">
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                    </div>
+
                     <!-- EMAIL ROUTING SETTINGS CARD -->
                     <div class="form-builder-card" style="border: 2px solid var(--primary); background: var(--theme-section-bg, #fff7fa); margin-bottom: 20px;">
                         <h4 style="color:var(--admin-heading); margin-bottom: 6px;">Order Email Routing</h4>

@@ -29,6 +29,7 @@
                 window._fulfillmentSettings = @json($fulfillmentSettings);
                 window._fulfillmentOptions = @json($fulfillmentOptions);
                 window._claimedFlavorStepKeys = @json($claimedFlavorStepKeys);
+                window._showOrderTotal = @json($tenant->show_order_total ?? true);
             </script>
 
             @if($totalSteps > 0)
@@ -41,10 +42,12 @@
                             <span id="global-cart-items-summary" style="font-size:0.9rem; font-weight:600; color:#5c1d37;">No items selected</span>
                         </div>
                     </div>
-                    <div style="text-align:right;">
-                        <span style="font-size:0.75rem; text-transform:uppercase; letter-spacing:1px; color:#7a2b4a; font-weight:700; display:block;">Estimated Total</span>
-                        <strong id="global-cart-total-estimate" style="font-size:1.35rem; color:#e67399; font-weight:800;">$0</strong>
-                    </div>
+                    @if($tenant->show_order_total ?? true)
+                        <div style="text-align:right;">
+                            <span style="font-size:0.75rem; text-transform:uppercase; letter-spacing:1px; color:#7a2b4a; font-weight:700; display:block;">Estimated Total</span>
+                            <strong id="global-cart-total-estimate" style="font-size:1.35rem; color:#e67399; font-weight:800;">$0</strong>
+                        </div>
+                    @endif
                 </div>
             @endif
 
@@ -98,7 +101,7 @@
                             
                             <div class="cart-bar">
                                 <div id="cart-items-list"></div>
-                                <div id="cart-summary">Items: 0 <br> <strong>Total: $0</strong></div>
+                                <div id="cart-summary">Items: 0 @if($tenant->show_order_total ?? true) <br> <strong>Total: $0</strong> @endif</div>
                                 <div class="nav-buttons">
                                     <button class="next-btn" id="to-step-{{ $nextStepNum }}" disabled>Continue</button>
                                 </div>

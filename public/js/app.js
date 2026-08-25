@@ -1132,7 +1132,9 @@ function updateCartSummary() {
     if (globalItemsEl) globalItemsEl.innerText = itemsSummaryText;
 
     if (summaryEl) {
-        summaryEl.innerHTML = `Items: ${state.selectedProducts.length} <br> <strong>Total: $${state.total.toFixed(2)}</strong>`;
+        summaryEl.innerHTML = window._showOrderTotal === false
+            ? `Items: ${state.selectedProducts.length}`
+            : `Items: ${state.selectedProducts.length} <br> <strong>Total: $${state.total.toFixed(2)}</strong>`;
     }
 
     if (globalTotalEl) {
@@ -2808,6 +2810,36 @@ window.toggleAddPresaleItemDrawer = function() {
     const isOpen = content.style.display === 'block';
     content.style.display = isOpen ? 'none' : 'block';
     if (chevron) chevron.textContent = isOpen ? '▼' : '▲';
+};
+
+window.saveOrderTotalVisibility = function() {
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    const checkbox = document.getElementById('show-order-total-toggle');
+    if (!checkbox) return;
+
+    fetch('/dashboard/settings/order-total-visibility', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-TOKEN': csrfToken,
+            'Accept': 'application/json'
+        },
+        body: JSON.stringify({ show_order_total: checkbox.checked })
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.success) {
+            if (typeof showToast === 'function') showToast('Order total visibility saved!');
+        } else {
+            checkbox.checked = !checkbox.checked;
+            alert(data.message || 'Error saving this setting.');
+        }
+    })
+    .catch(err => {
+        console.error('Save order total visibility error:', err);
+        checkbox.checked = !checkbox.checked;
+        alert('An error occurred while saving this setting.');
+    });
 };
 
 window.savePresaleSettings = function() {
