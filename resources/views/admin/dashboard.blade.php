@@ -1559,11 +1559,14 @@
                                     <textarea id="field-description" placeholder="e.g. Select all options that apply... (for Terms & Conditions steps, add the actual policy text afterward using the Edit Policy Text button below)" style="width:100%; height:80px; padding:9px; border-radius:8px; border:1px solid #ccc; font-family:inherit;"></textarea>
                                 </div>
                                 <div id="field-options-row" style="grid-column: 1 / -1; margin-top: 10px;">
+                                    <div id="flavor-multi-list-hint" style="display:none; background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:10px 12px; margin-bottom:12px; font-size:0.82rem; color:#92400e;">
+                                        <strong>You'll have more than one flavor list.</strong> After you add this step, go to <strong>Products &amp; Menu</strong> to choose which products use each list.
+                                    </div>
                                     <label style="font-weight:700; color:var(--admin-heading); display:block; margin-bottom:8px;">
                                         Step Options &amp; Extra Charges
                                         <span style="font-weight:500; font-size:0.85rem; color:var(--text-faint);">(Separate inputs for option names and optional extra charges)</span>
                                     </label>
-                                    
+
                                     <!-- Dynamic Option Rows Container -->
                                     <div id="option-rows-container" style="display:flex; flex-direction:column; gap:10px; margin-bottom:12px;">
                                         <!-- Option rows rendered dynamically by JS -->

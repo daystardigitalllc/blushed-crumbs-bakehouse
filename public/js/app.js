@@ -1715,6 +1715,16 @@ function initAdminPortal() {
                 }
             }
         }
+
+        // Adding a second flavors-type step is what unlocks the per-product
+        // "Flavor List:" dropdown in Products & Menu — a baker has no way
+        // to know that unless we tell them right when they're about to
+        // create the step that triggers it.
+        const flavorHint = document.getElementById('flavor-multi-list-hint');
+        if (flavorHint) {
+            const existingFlavorSteps = (window._customFields || []).filter(f => f.type === 'flavors').length;
+            flavorHint.style.display = (val === 'flavors' && existingFlavorSteps >= 1) ? 'block' : 'none';
+        }
     };
     setTimeout(() => toggleOptionsRow(document.getElementById('field-type')?.value || 'products'), 100);
 

@@ -106,6 +106,16 @@ class PerProductFlavorListTest extends TestCase
         $responseTwo->assertSee('Event');
     }
 
+    public function test_form_builder_carries_the_multi_flavor_list_hint_markup()
+    {
+        $user = $this->makeUser();
+
+        $response = $this->actingAs($user)->get('/site/' . $user->tenant->subdomain . '/dashboard');
+
+        $response->assertSee('id="flavor-multi-list-hint"', false);
+        $response->assertSee("You'll have more than one flavor list.", false);
+    }
+
     public function test_storefront_exposes_claimed_flavor_step_keys_and_product_attribute()
     {
         $tenant = Tenant::create([
