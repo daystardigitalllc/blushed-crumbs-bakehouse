@@ -2816,6 +2816,7 @@ window.saveOrderTotalVisibility = function() {
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
     const checkbox = document.getElementById('show-order-total-toggle');
     if (!checkbox) return;
+    const subdomain = document.getElementById('show-order-total-subdomain')?.value || '';
 
     fetch('/dashboard/settings/order-total-visibility', {
         method: 'POST',
@@ -2824,7 +2825,7 @@ window.saveOrderTotalVisibility = function() {
             'X-CSRF-TOKEN': csrfToken,
             'Accept': 'application/json'
         },
-        body: JSON.stringify({ show_order_total: checkbox.checked })
+        body: JSON.stringify({ show_order_total: checkbox.checked, subdomain: subdomain })
     })
     .then(res => res.json())
     .then(data => {

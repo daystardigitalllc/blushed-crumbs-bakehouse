@@ -3179,6 +3179,11 @@
                                 <span class="toggle-slider"></span>
                             </label>
                         </div>
+                        {{-- Carries which tenant this save applies to when a superadmin is previewing
+                             another bakery's CMS via /site/{subdomain}/dashboard — the save otherwise
+                             posts to an un-scoped /dashboard/settings/... URL and would silently land
+                             on the superadmin's own tenant instead. See AdminController::tenant(). --}}
+                        <input type="hidden" id="show-order-total-subdomain" value="{{ $tenant->subdomain ?? $tenant->slug }}">
                     </div>
 
                     <!-- EMAIL ROUTING SETTINGS CARD -->

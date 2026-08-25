@@ -75,6 +75,48 @@ class OrderTotalVisibilityTest extends TestCase
         $this->assertFalse($user->tenant->fresh()->show_order_total);
     }
 
+    /**
+     * A superadmin previewing a bakery's dashboard via /site/{subdomain}/dashboard
+     * saves through un-scoped /dashboard/settings/... routes with no subdomain in
+     * the URL — AdminController::tenant() only resolves the previewed tenant
+     * (instead of the superadmin's own) when the request body carries a
+     * "subdomain" field. Without it, this save would silently land on the
+     * superadmin's own tenant instead of the one they're actually looking at.
+     */
+    public function test_superadmin_previewing_a_tenant_saves_to_that_tenant_not_their_own()
+    {
+        $superAdminTenant = Tenant::create([
+            'name' => 'Super Admin Own Bakery',
+            'slug' => 'superadmin-own-' . Str::random(8),
+            'subdomain' => 'superadmin-own-' . Str::random(8),
+            'owner_name' => 'Super Admin',
+            'email' => Str::random(8) . '@example.com',
+            'plan_tier' => 'free',
+            'theme_id' => 'rustic_kitchen',
+            'is_active' => true,
+        ]);
+        $superAdmin = User::create([
+            'tenant_id' => $superAdminTenant->id,
+            'name' => 'Super Admin',
+            'email' => Str::random(8) . '@example.com',
+            'password' => bcrypt('password'),
+            'role' => 'superadmin',
+            'email_verified_at' => now(),
+        ]);
+
+        $previewedUser = $this->makeUser();
+        $previewedTenant = $previewedUser->tenant;
+
+        $response = $this->actingAs($superAdmin)->postJson('/dashboard/settings/order-total-visibility', [
+            'show_order_total' => false,
+            'subdomain' => $previewedTenant->subdomain,
+        ]);
+
+        $response->assertStatus(200);
+        $this->assertFalse($previewedTenant->fresh()->show_order_total, 'the previewed tenant should be updated');
+        $this->assertTrue($superAdminTenant->fresh()->show_order_total, "the superadmin's own tenant must be untouched");
+    }
+
     public function test_storefront_hides_total_markup_when_disabled()
     {
         $user = $this->makeUser(['show_order_total' => false]);
