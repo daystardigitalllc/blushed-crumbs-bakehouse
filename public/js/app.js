@@ -2610,7 +2610,7 @@ function initAdminPortal() {
 
             const targetUrl = prodForm.getAttribute('action') || (
                 window.location.pathname.includes('/site/')
-                    ? window.location.pathname.replace(/\/dashboard|\/admin/, '') + '/products'
+                    ? '/dashboard' + window.location.pathname.replace(/\/dashboard|\/admin/, '') + '/products'
                     : '/dashboard/products'
             );
 
@@ -2699,7 +2699,7 @@ window.updateProductPrice = async function(productId, btnElement) {
     const newPrice = parseFloat(priceInput.value);
 
     const baseUrl = window.location.pathname.includes('/site/')
-        ? window.location.pathname.replace(/\/dashboard|\/admin/, '') + '/products'
+        ? '/dashboard' + window.location.pathname.replace(/\/dashboard|\/admin/, '') + '/products'
         : '/dashboard/products';
     const targetUrl = `${baseUrl}/${productId}`;
 
@@ -2735,7 +2735,7 @@ window.updateProductFlavorStep = async function(productId, selectElement) {
     const flavorStepKey = selectElement.value;
 
     const baseUrl = window.location.pathname.includes('/site/')
-        ? window.location.pathname.replace(/\/dashboard|\/admin/, '') + '/products'
+        ? '/dashboard' + window.location.pathname.replace(/\/dashboard|\/admin/, '') + '/products'
         : '/dashboard/products';
     const targetUrl = `${baseUrl}/${productId}`;
 
@@ -2768,7 +2768,7 @@ window.deleteProduct = async function(productId, btnElement) {
     const row = btnElement.closest('.product-item-row');
 
     const baseUrl = window.location.pathname.includes('/site/')
-        ? window.location.pathname.replace(/\/dashboard|\/admin/, '') + '/products'
+        ? '/dashboard' + window.location.pathname.replace(/\/dashboard|\/admin/, '') + '/products'
         : '/dashboard/products';
     const targetUrl = `${baseUrl}/${productId}`;
 
