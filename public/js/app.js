@@ -760,33 +760,54 @@ function init12StepOrderForm() {
             const price = parseFloat(card.dataset.price || 0);
 
             card.classList.toggle('selected');
-            
+
             if (card.classList.contains('selected')) {
                 state.selectedProducts.push({ name, price });
             } else {
                 state.selectedProducts = state.selectedProducts.filter(p => p.name !== name);
             }
 
+            // Which flavor step applies can change every time the product
+            // selection changes (a different linked step, or none at all) —
+            // clear any flavor picks so a choice from a step that's about to
+            // become hidden can't silently ride along into the submitted
+            // order. A hidden step's chips stay in the DOM (just CSS-hidden),
+            // so without this a stale .selected class would still be picked
+            // up by the flavors collector at submit time.
+            state.selectedFlavors.length = 0;
+            document.querySelectorAll('[data-flavor-list] .product.selected').forEach(el => el.classList.remove('selected'));
+
             updateCartSummary();
         });
     }
 
-    // Step Next / Back Button Binding
+    // Step Next / Back Button Binding — direction-aware so goToStep() can
+    // skip forward or backward over any flavor step that isn't relevant to
+    // the product(s) currently selected (see shouldShowStep()).
     document.querySelectorAll('.next-btn').forEach(btn => {
         btn.addEventListener('click', () => {
             const nextStepId = btn.id.replace('to-step-', '');
-            if (nextStepId) goToStep(parseInt(nextStepId));
+            if (nextStepId) goToStep(parseInt(nextStepId), 1);
         });
     });
 
     document.querySelectorAll('.back-btn').forEach(btn => {
         btn.addEventListener('click', () => {
             const prevStepId = btn.id.replace('back-step-', '');
-            if (prevStepId) goToStep(parseInt(prevStepId));
+            if (prevStepId) goToStep(parseInt(prevStepId), -1);
         });
     });
 
-    setupMultiSelectGrid('flavor-list', state.selectedFlavors);
+    // A tenant can now have more than one flavors-type step (each linked to
+    // different products — see Product::flavor_step_key), so each gets its
+    // own container id (flavor-list-N) instead of the single shared
+    // 'flavor-list' frosting/fillings still use. All of them still push
+    // into the same state.selectedFlavors, since shouldShowStep() below
+    // guarantees only one flavor step is ever visible/interactive for a
+    // given product selection at a time.
+    document.querySelectorAll('[data-flavor-list]').forEach(grid => {
+        setupMultiSelectGrid(grid.id, state.selectedFlavors);
+    });
     setupMultiSelectGrid('frosting-list', state.selectedFrosting);
     setupMultiSelectGrid('filling-list', state.selectedFillings);
 
@@ -893,7 +914,7 @@ function init12StepOrderForm() {
             const allergiesVal = document.getElementById('order-allergies')?.value || '';
 
             // Selected Flavors, Frosting, Fillings
-            const selectedFlavors = Array.from(document.querySelectorAll('#flavor-list .product.selected')).map(el => el.innerText.trim());
+            const selectedFlavors = Array.from(document.querySelectorAll('[data-flavor-list] .product.selected')).map(el => el.innerText.trim());
             const selectedFrosting = Array.from(document.querySelectorAll('#frosting-list .product.selected')).map(el => el.innerText.trim());
             const selectedFillings = Array.from(document.querySelectorAll('#filling-list .product.selected')).map(el => el.innerText.trim());
             const selectedSocials = Array.from(document.querySelectorAll('#social-grid .product.selected')).map(el => el.innerText.trim());
@@ -1015,7 +1036,42 @@ function updateUploadCountStatus() {
 }
 
 
-function goToStep(stepNum) {
+// A flavors-type step is conditional: if no product claims it (its
+// step-key doesn't appear on any product's data-flavor-step-key —
+// window._claimedFlavorStepKeys, computed server-side), it's the
+// default/global case and always shows, exactly like every tenant's
+// behavior before per-product flavor lists existed. If it IS claimed by
+// at least one product, it only shows when one of the currently selected
+// products claims it specifically. Every other step type is unconditional.
+function shouldShowStep(stepNum) {
+    const el = document.getElementById('step-' + stepNum);
+    if (!el || el.dataset.stepType !== 'flavors') return true;
+
+    const stepKey = el.dataset.stepKey;
+    const claimed = window._claimedFlavorStepKeys || [];
+    if (!stepKey || !claimed.includes(stepKey)) return true;
+
+    const selectedKeys = Array.from(document.querySelectorAll('#product-grid .product.selected'))
+        .map(p => p.dataset.flavorStepKey)
+        .filter(Boolean);
+
+    return selectedKeys.includes(stepKey);
+}
+
+function goToStep(requestedStepNum, direction = 1) {
+    const totalSteps = document.querySelectorAll('.step').length;
+    let stepNum = requestedStepNum;
+    while (stepNum >= 1 && stepNum <= totalSteps && !shouldShowStep(stepNum)) {
+        stepNum += direction;
+    }
+    // Ran off either end without finding a visible step (shouldn't happen
+    // in practice — contact_info and products are never conditional) —
+    // fall back to whatever the caller originally asked for rather than
+    // showing nothing.
+    if (stepNum < 1 || stepNum > totalSteps) {
+        stepNum = Math.min(Math.max(requestedStepNum, 1), totalSteps);
+    }
+
     document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
     const targetStep = document.getElementById(`step-${stepNum}`);
     if (targetStep) targetStep.classList.add('active');
@@ -1123,7 +1179,7 @@ document.addEventListener('click', (e) => {
     if (!card) return;
 
     // Skip grids with custom click handlers
-    if (card.closest('#product-grid, #fulfillment-grid, #social-grid, #flavor-list, #frosting-list, #filling-list')) return;
+    if (card.closest('#product-grid, #fulfillment-grid, #social-grid, [data-flavor-list], #frosting-list, #filling-list')) return;
 
     card.classList.toggle('selected');
     updateCartSummary();

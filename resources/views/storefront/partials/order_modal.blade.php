@@ -14,10 +14,21 @@
                 if (!empty($fulfillmentSettings['shipping_enabled'])) $fulfillmentOptions[] = 'shipping';
                 if (empty($fulfillmentOptions)) $fulfillmentOptions[] = 'pickup';
                 $fulfillmentLabels = ['pickup' => 'Pickup', 'delivery' => 'Delivery', 'shipping' => 'Shipping'];
+                // Which flavor-type steps at least one product actually points
+                // at — an unclaimed flavor step is the default/global case
+                // (every tenant before this feature existed, and every tenant
+                // who never touches product-level flavor linking) and always
+                // shows regardless of product selection; a claimed one only
+                // shows for the specific product(s) linked to it. See
+                // shouldShowStep() in app.js, which reads this.
+                $claimedFlavorStepKeys = isset($products)
+                    ? $products->pluck('flavor_step_key')->filter()->unique()->values()
+                    : collect();
             @endphp
             <script>
                 window._fulfillmentSettings = @json($fulfillmentSettings);
                 window._fulfillmentOptions = @json($fulfillmentOptions);
+                window._claimedFlavorStepKeys = @json($claimedFlavorStepKeys);
             </script>
 
             @if($totalSteps > 0)
@@ -62,7 +73,7 @@
                         $options = array_filter(array_map('trim', explode(',', $optionsStr)));
                     @endphp
 
-                    <section class="step {{ $isFirst ? 'active' : '' }}" id="step-{{ $stepNum }}" data-step-type="{{ $type }}">
+                    <section class="step {{ $isFirst ? 'active' : '' }}" id="step-{{ $stepNum }}" data-step-type="{{ $type }}" data-step-key="{{ $step['id'] ?? '' }}">
                         <h2>{{ $title }}</h2>
                         @if(!empty($subtext))
                             <p style="text-align:center; margin-bottom:18px; font-size:0.9rem; color:#666;">{{ $subtext }}</p>
@@ -72,7 +83,7 @@
                             <div id="product-grid">
                                 @if(isset($products) && count($products) > 0)
                                     @foreach($products as $prod)
-                                        <div class="product" data-name="{{ $prod->name }}" data-price="{{ $prod->price }}">
+                                        <div class="product" data-name="{{ $prod->name }}" data-price="{{ $prod->price }}" data-flavor-step-key="{{ $prod->flavor_step_key ?? '' }}">
                                             <strong>{{ $prod->name }}</strong><br>${{ number_format($prod->price, 0) }}
                                         </div>
                                     @endforeach
@@ -117,7 +128,12 @@
                             </div>
 
                         @elseif(in_array($type, ['flavors', 'frosting', 'fillings', 'chips']))
-                            <div id="{{ $type === 'flavors' ? 'flavor-list' : ($type === 'frosting' ? 'frosting-list' : ($type === 'fillings' ? 'filling-list' : 'custom-chip-list-' . $stepNum)) }}" class="option-chip-grid">
+                            {{-- flavors gets a per-step id (flavor-list-N) rather than
+                                 the other three's shared fixed id, since a tenant can now
+                                 have more than one flavors-type step (linked to different
+                                 products) — a shared id would make every step after the
+                                 first invisible to getElementById/most DOM queries. --}}
+                            <div id="{{ $type === 'flavors' ? 'flavor-list-' . $stepNum : ($type === 'frosting' ? 'frosting-list' : ($type === 'fillings' ? 'filling-list' : 'custom-chip-list-' . $stepNum)) }}" class="option-chip-grid" @if($type === 'flavors') data-flavor-list="1" @endif>
                                 @foreach($options as $opt)
                                     @php
                                         $optStr = trim($opt);
