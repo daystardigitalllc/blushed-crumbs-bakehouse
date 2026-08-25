@@ -2530,21 +2530,62 @@
                     </div>
                 </div>
 
+                @php
+                    // Only ever surfaced once there's a real choice to make —
+                    // with one (or zero) flavors-type steps, every product
+                    // already shows the same flavor list it always has, so
+                    // asking "which one?" here would just be a question with
+                    // one possible answer. See Product::flavor_step_key and
+                    // shouldShowStep() in app.js for how this plays out on
+                    // the storefront.
+                    $flavorSteps = collect($tenant->form_schema ?? [])->where('type', 'flavors')->values();
+                @endphp
+
+                @if($flavorSteps->count() >= 2)
+                    <div class="form-builder-card" id="flavor-linking-nudge" style="border:1px solid #fde68a; background:#fffbeb; margin-bottom:20px; display:none;">
+                        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px;">
+                            <p style="font-size:0.88rem; color:#92400e; margin:0;">
+                                <strong>You now have {{ $flavorSteps->count() }} flavor lists</strong> — pick which one each product below uses, so customers only see the flavors that actually apply.
+                            </p>
+                            <button type="button" onclick="document.getElementById('flavor-linking-nudge').style.display='none'; localStorage.setItem('flavor_linking_nudge_dismissed_{{ $tenant->id }}', '1');" style="background:none; border:none; color:#92400e; cursor:pointer; font-size:1rem; line-height:1; padding:0; flex-shrink:0;">✕</button>
+                        </div>
+                    </div>
+                    <script>
+                        if (localStorage.getItem('flavor_linking_nudge_dismissed_{{ $tenant->id }}') !== '1') {
+                            document.getElementById('flavor-linking-nudge').style.display = 'block';
+                        }
+                    </script>
+                @endif
+
                 <div class="form-builder-card">
                     <h4>Current Product Catalog</h4>
                     <div id="products-admin-grid">
                         @foreach($products as $prod)
-                            <div class="product-item-row" data-id="{{ $prod->id }}" style="display:flex; justify-content:space-between; align-items:center; padding:13px 16px; border-bottom:1px solid var(--border-pink-subtle);">
-                                <div>
-                                    <strong style="color:var(--admin-heading);">{{ $prod->name }}</strong>
-                                    <span style="background:#f9e0eb; color:#7a2b4a; font-size:0.75rem; font-weight:700; padding:2px 8px; border-radius:20px; margin-left:8px;">{{ $prod->category }}</span>
+                            <div class="product-item-row" data-id="{{ $prod->id }}" style="display:flex; flex-direction:column; gap:8px; padding:13px 16px; border-bottom:1px solid var(--border-pink-subtle);">
+                                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                                    <div>
+                                        <strong style="color:var(--admin-heading);">{{ $prod->name }}</strong>
+                                        <span style="background:#f9e0eb; color:#7a2b4a; font-size:0.75rem; font-weight:700; padding:2px 8px; border-radius:20px; margin-left:8px;">{{ $prod->category }}</span>
+                                    </div>
+                                    <div style="display:flex; align-items:center; gap:8px;">
+                                        <span style="font-size:0.85rem; color:#999;">$</span>
+                                        <input type="number" step="0.01" value="{{ number_format($prod->price, 2, '.', '') }}" class="prod-price-input" style="width:80px;">
+                                        <button class="btn btn-sm btn-secondary" onclick="updateProductPrice({{ $prod->id }}, this)">Save</button>
+                                        <button class="btn btn-sm btn-outline" style="color:var(--danger); border-color:var(--danger);" onclick="deleteProduct({{ $prod->id }}, this)">✕</button>
+                                    </div>
                                 </div>
-                                <div style="display:flex; align-items:center; gap:8px;">
-                                    <span style="font-size:0.85rem; color:#999;">$</span>
-                                    <input type="number" step="0.01" value="{{ number_format($prod->price, 2, '.', '') }}" class="prod-price-input" style="width:80px;">
-                                    <button class="btn btn-sm btn-secondary" onclick="updateProductPrice({{ $prod->id }}, this)">Save</button>
-                                    <button class="btn btn-sm btn-outline" style="color:var(--danger); border-color:var(--danger);" onclick="deleteProduct({{ $prod->id }}, this)">✕</button>
-                                </div>
+                                @if($flavorSteps->count() >= 2)
+                                    <div style="display:flex; align-items:center; gap:8px;">
+                                        <label style="font-size:0.78rem; font-weight:700; color:var(--text-faint); white-space:nowrap;">Flavor List:</label>
+                                        <select class="prod-flavor-step-select" style="flex:1; max-width:280px; padding:6px 10px; border-radius:8px; border:1px solid var(--border-light); font-size:0.85rem;" onchange="window.updateProductFlavorStep({{ $prod->id }}, this)">
+                                            <option value="">Default (shown to every product)</option>
+                                            @foreach($flavorSteps as $fStep)
+                                                <option value="{{ $fStep['id'] ?? '' }}" {{ ($prod->flavor_step_key ?? '') === ($fStep['id'] ?? '') ? 'selected' : '' }}>{{ $fStep['title'] ?? 'Flavors' }}</option>
+                                            @endforeach
+                                        </select>
+                                        <span class="prod-flavor-step-save-msg" style="display:none; color:#16a34a; font-weight:700; font-size:0.78rem;">✓ Saved</span>
+                                    </div>
+                                @endif
                             </div>
                         @endforeach
                     </div>

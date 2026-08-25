@@ -1846,7 +1846,25 @@ class AdminController extends Controller
             'price' => 'sometimes|required|numeric|min:0',
             'category' => 'sometimes|nullable|string|max:255',
             'is_active' => 'sometimes|boolean',
+            'flavor_step_key' => 'sometimes|nullable|string|max:100',
         ]);
+
+        // Reject a key that doesn't actually match one of this tenant's
+        // real flavors-type steps, rather than silently storing a dangling
+        // reference nothing on the storefront will ever match.
+        if (array_key_exists('flavor_step_key', $validated) && !empty($validated['flavor_step_key'])) {
+            $validFlavorStepKeys = collect($tenant->form_schema ?? [])
+                ->where('type', 'flavors')
+                ->pluck('id')
+                ->filter();
+
+            if (!$validFlavorStepKeys->contains($validated['flavor_step_key'])) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'That flavor list no longer exists — refresh the page and try again.',
+                ], 422);
+            }
+        }
 
         $product->update($validated);
 

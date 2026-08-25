@@ -2662,6 +2662,39 @@ window.updateProductPrice = async function(productId, btnElement) {
     }
 };
 
+window.updateProductFlavorStep = async function(productId, selectElement) {
+    const row = selectElement.closest('.product-item-row');
+    const flavorStepKey = selectElement.value;
+
+    const baseUrl = window.location.pathname.includes('/site/')
+        ? window.location.pathname.replace(/\/dashboard|\/admin/, '') + '/products'
+        : '/dashboard/products';
+    const targetUrl = `${baseUrl}/${productId}`;
+
+    try {
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+        const response = await fetch(targetUrl, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': csrfToken
+            },
+            body: JSON.stringify({ flavor_step_key: flavorStepKey })
+        });
+        const data = await response.json();
+        if (data.success) {
+            const msg = row?.querySelector('.prod-flavor-step-save-msg');
+            if (msg) { msg.style.display = 'inline'; setTimeout(() => msg.style.display = 'none', 2000); }
+        } else {
+            alert(data.message || 'Error updating flavor list.');
+        }
+    } catch (err) {
+        console.error('Update product flavor step error:', err);
+        alert('An error occurred while updating the flavor list.');
+    }
+};
+
 window.deleteProduct = async function(productId, btnElement) {
     if (!confirm('Are you sure you want to delete this product?')) return;
     const row = btnElement.closest('.product-item-row');
