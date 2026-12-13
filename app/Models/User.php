@@ -48,6 +48,11 @@ class User extends Authenticatable
 
     public function isSuperAdmin(): bool
     {
+        // A standalone single-bakery install has no platform to administer.
+        if (config('solo.enabled')) {
+            return false;
+        }
+
         if ($this->role === 'superadmin') {
             return true;
         }
