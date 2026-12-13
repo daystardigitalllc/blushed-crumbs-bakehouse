@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login - DoughMain</title>
+    @php($solo = config('solo.enabled') ? (app()->bound('tenant') ? app('tenant') : null) : null)
+    <title>Login - {{ $solo->name ?? 'DoughMain' }}</title>
     <!-- Favicon -->
     @if(isset($tenant) && $tenant->logo_path)
         <link rel="icon" href="{{ asset($tenant->logo_path) }}">
@@ -215,7 +216,7 @@
     <div class="auth-container">
         <div class="header">
             <div class="logo" style="display:flex; align-items:center; justify-content:center;">
-                <img src="{{ asset('images/doughmain_logo.png') }}" alt="Doughmain Logo" style="height:115px; width:auto; object-fit:contain;">
+                <img src="{{ asset($solo->logo_path ?? 'images/doughmain_logo.png') }}" alt="{{ $solo->name ?? 'Doughmain' }} Logo" style="height:115px; width:auto; object-fit:contain;">
             </div>
             <p class="tagline">Manage your bakery website</p>
         </div>
@@ -260,9 +261,11 @@
                 <a href="/register">Don't have an account? Sign up</a>
                 @endunless
                 <div style="margin-top: 1.25rem; font-size: 0.8rem; color: var(--text-muted);">
-                    <a href="/legal" style="color: var(--accent); font-weight: 600;">Legal Center</a> &middot; 
-                    <a href="/legal/privacy" style="color: var(--text-muted);">Privacy Policy</a> &middot; 
-                    <a href="/legal/terms" style="color: var(--text-muted);">Terms &amp; Conditions</a>
+                    @unless ($solo)
+                    <a href="/legal" style="color: var(--accent); font-weight: 600;">Legal Center</a> &middot;
+                    @endunless 
+                    <a href="{{ $solo ? '/privacy' : '/legal/privacy' }}" style="color: var(--text-muted);">Privacy Policy</a> &middot; 
+                    <a href="{{ $solo ? '/terms' : '/legal/terms' }}" style="color: var(--text-muted);">Terms &amp; Conditions</a>
                 </div>
             </div>
         </div>

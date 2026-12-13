@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Forgot Password - DoughMain</title>
+    @php($solo = config('solo.enabled') ? (app()->bound('tenant') ? app('tenant') : null) : null)
+    <title>Forgot Password - {{ $solo->name ?? 'DoughMain' }}</title>
     <!-- Favicon -->
     @if(isset($tenant) && $tenant->logo_path)
         <link rel="icon" href="{{ asset($tenant->logo_path) }}">
@@ -215,7 +216,7 @@
     <div class="auth-container">
         <div class="header">
             <div class="logo" style="display:flex; align-items:center; justify-content:center;">
-                <img src="{{ asset('images/doughmain_logo.png') }}" alt="Doughmain Logo" style="height:115px; width:auto; object-fit:contain;">
+                <img src="{{ asset($solo->logo_path ?? 'images/doughmain_logo.png') }}" alt="{{ $solo->name ?? 'Doughmain' }} Logo" style="height:115px; width:auto; object-fit:contain;">
             </div>
             <p class="tagline">Enter your email to reset your password</p>
         </div>
