@@ -27,6 +27,7 @@ return Application::configure(basePath: dirname(__DIR__))
             append: [
                 \App\Http\Middleware\SecurityHeaders::class,
                 \App\Http\Middleware\ResolveTenant::class,
+                \App\Http\Middleware\SoloSite::class,
             ],
         );
 

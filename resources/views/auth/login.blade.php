@@ -256,7 +256,9 @@
             </form>
 
             <div class="links">
+                @unless (config('solo.enabled'))
                 <a href="/register">Don't have an account? Sign up</a>
+                @endunless
                 <div style="margin-top: 1.25rem; font-size: 0.8rem; color: var(--text-muted);">
                     <a href="/legal" style="color: var(--accent); font-weight: 600;">Legal Center</a> &middot; 
                     <a href="/legal/privacy" style="color: var(--text-muted);">Privacy Policy</a> &middot; 
