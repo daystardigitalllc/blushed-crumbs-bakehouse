@@ -3161,7 +3161,9 @@
                 <div class="settings-subnav" style="display:flex; gap:10px; overflow-x:auto; margin-bottom:24px; border-bottom:1px solid #e2e8f0; padding-bottom:12px; -webkit-overflow-scrolling: touch;">
                     <button type="button" class="btn btn-sm btn-outline active-toggle-btn" id="settings-subnav-brand" onclick="switchSettingsSection('brand')" style="border:none; border-radius:8px; padding:6px 14px; font-weight:600; cursor:pointer; background:transparent; color:#555;">Brand &amp; Theme</button>
                     <button type="button" class="btn btn-sm btn-outline" id="settings-subnav-booking" onclick="switchSettingsSection('booking')" style="border:none; border-radius:8px; padding:6px 14px; font-weight:600; cursor:pointer; background:transparent; color:#555;">Booking Rules</button>
+                    @unless (config('solo.enabled'))
                     <button type="button" class="btn btn-sm btn-outline" id="settings-subnav-domains" onclick="switchSettingsSection('domains')" style="border:none; border-radius:8px; padding:6px 14px; font-weight:600; cursor:pointer; background:transparent; color:#555;">Plan &amp; Domains</button>
+                    @endunless
                     <button type="button" class="btn btn-sm btn-outline" id="settings-subnav-support" onclick="switchSettingsSection('support')" style="border:none; border-radius:8px; padding:6px 14px; font-weight:600; cursor:pointer; background:transparent; color:#555;">Account &amp; Support</button>
                 </div>
 
@@ -3408,6 +3410,7 @@
 
                 <!-- SECTION 3: Plan & Domains -->
                 <div id="settings-sect-domains" style="display:none;">
+                    @unless (config('solo.enabled'))
                     <!-- SUBSCRIPTION CARD -->
                     <div class="form-builder-card" style="margin-bottom:20px;">
                         <h4 style="font-size:1.2rem; font-weight:700; color:#1e293b; margin-bottom:12px;">Bakery Plan &amp; Billing</h4>
@@ -3471,6 +3474,7 @@
                             </div>
                         </div>
                     @endif
+                    @endunless
                 </div>
 
                 <!-- SECTION 4: Security & Support -->
