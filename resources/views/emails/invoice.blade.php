@@ -146,7 +146,9 @@
 
         <div class="footer">
             <p>This invoice was sent by <strong>{{ $tenant->name }}</strong></p>
+            @unless (config('solo.enabled'))
             <p>Powered by DoughMain.Pro</p>
+            @endunless
         </div>
     </div>
 </body>
